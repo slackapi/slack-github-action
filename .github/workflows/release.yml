@@ -82,8 +82,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: true
-          token: ${{ steps.credentials.outputs.token }}
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -133,14 +132,17 @@ jobs:
           git checkout HEAD -- action.yml
           git checkout HEAD -- cli/
           git add --force dist/
-          git commit -m "chore: release"
-          git push origin "release/$VERSION"
+          git -c core.hooksPath=/dev/null commit -m "chore: release"
           SHA=$(git rev-parse HEAD)
           git tag -f "$MAJOR" "$SHA"
           git tag -f "$MINOR" "$SHA"
-          git push -f origin "$MAJOR" "$MINOR"
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" \
+            git -c core.hooksPath=/dev/null push --atomic --force origin "refs/heads/release/$VERSION" "refs/tags/$MAJOR" "refs/tags/$MINOR"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
         env:
+          GITHUB_TOKEN: ${{ steps.credentials.outputs.token }}
           VERSION: ${{ steps.version.outputs.version }}
           MAJOR: ${{ steps.version.outputs.major }}
           MINOR: ${{ steps.version.outputs.minor }}
