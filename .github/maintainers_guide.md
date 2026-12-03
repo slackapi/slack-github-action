@@ -123,6 +123,8 @@ This project is versioned using [Semantic Versioning](http://semver.org/), parti
 [npm flavor](https://docs.npmjs.com/getting-started/semantic-versioning). Each release is tagged
 using git.
 
+Releases are [immutable](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases), so a published release keeps its `vX.Y.Z` tag on the same commit. The `vX` and `vX.Y` tags still move to each new release.
+
 ### Fork
 
 As a maintainer, the development you do will be almost entirely off of your forked version of this repository. The exception to this rule pertains to multiple collaborators working on the same feature, which is detailed in the **Branches** section below.
