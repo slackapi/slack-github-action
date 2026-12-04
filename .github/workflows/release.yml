@@ -42,6 +42,8 @@ jobs:
             if [ -n "$next" ]; then
               title="chore: release slack-github-action v${next}"
             fi
+          else
+            echo "::warning::changeset status failed, using the default release title"
           fi
           echo "title=${title}" >> "$GITHUB_OUTPUT"
 
