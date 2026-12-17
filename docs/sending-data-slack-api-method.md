@@ -13,7 +13,7 @@ Different [Slack API methods](/reference/methods) require different [scopes](/re
 5. Add the token as [a repository secret](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions#creating-secrets-for-a-repository) called `SLACK_BOT_TOKEN` or something similar and memorable.
 6. [Add this Action as a step](https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions#jobsjob_idsteps) to your GitHub workflow and provide an input payload to send to the method.
 
-Methods that require an app configuration token should gather this token from the [app configuration token](/app-manifests/configuring-apps-with-app-manifests#config-tokens) settings instead of from a specific app since this token is associated with the workspace.
+Methods that require an app configuration token should gather this token from the [app configuration token](/authentication/tokens#config) settings instead of from a specific app since this token is associated with the workspace.
 
 ## Usage
 
