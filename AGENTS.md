@@ -75,7 +75,7 @@ example-workflows/  Example workflows that use this action
 - Formatting and lint rules come from `biome.json`. Don't hand-format: run `npm run lint:fix`.
 - Tests use the Node.js test runner (`node:test`) and its `mock`.
 - `test/index.spec.js` holds the shared `Mock` class and no tests. `test/send.spec.js` tests the full flow through `send`.
-- Add or update tests with each change to `src/`, in the module's `test/<module>.spec.js` when one exists or in `test/send.spec.js` otherwise.
+- Add or update tests with each change to `src/`, in the module's `test/<module>.spec.js`. Tests for `src/index.js` or a module with no spec go in `test/send.spec.js`.
 
 ## Repo Traps
 
