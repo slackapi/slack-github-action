@@ -64,7 +64,7 @@ src/              Source for the main action
   ├── proxies.js  Proxy support with undici
   ├── logger.js   Adapts @slack/logger to @actions/core
   └── errors.js   SlackError class
-test/             Unit tests, one *.spec.js file per source file
+test/             Unit tests in *.spec.js files
 docs/             Pages published to docs.slack.dev
 example-workflows/  Example workflows that use this action
 ```
@@ -73,8 +73,9 @@ example-workflows/  Example workflows that use this action
 
 - Types are JSDoc annotations checked by `npm run check`, not TypeScript files.
 - Formatting and lint rules come from `biome.json`. Don't hand-format: run `npm run lint:fix`.
-- Tests use the Node.js test runner (`node:test`) and its `mock`. Shared mocks live in the `Mock` class in `test/index.spec.js`.
-- Add or update the matching `test/*.spec.js` file with each change to `src/`.
+- Tests use the Node.js test runner (`node:test`) and its `mock`.
+- `test/index.spec.js` holds the shared `Mock` class and no tests. `test/send.spec.js` tests the full flow through `send`.
+- Add or update tests with each change to `src/`, in the module's `test/<module>.spec.js` when one exists or in `test/send.spec.js` otherwise.
 
 ## Repo Traps
 
