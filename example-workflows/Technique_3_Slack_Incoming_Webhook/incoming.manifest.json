@@ -1,0 +1,25 @@
+{
+  "_metadata": {
+    "major_version": 1
+  },
+  "display_information": {
+    "name": "GitHub Actions",
+    "description": "Incoming webhook for GitHub Actions notifications"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "GitHub Actions"
+    }
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": ["incoming-webhook"]
+    }
+  },
+  "settings": {
+    "org_deploy_enabled": true,
+    "incoming_webhooks": {
+      "incoming_webhooks_enabled": true
+    }
+  }
+}

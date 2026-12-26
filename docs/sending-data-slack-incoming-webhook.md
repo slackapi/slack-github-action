@@ -8,12 +8,19 @@ Incoming webhooks follow the same [formatting](/apis/) patterns as other Slack m
 
 Gather a Slack incoming webhook URL:
 
-1. [Create a Slack app](https://api.slack.com/apps/new) for your workspace or use an existing app.
-2. Add the [`incoming-webhook`](/reference/scopes/incoming-webhook) bot scope under **OAuth & Permissions** page on [app settings](https://api.slack.com/apps).
-3. Install the app to your workspace and select a channel to notify from the **Install App** page.
-4. Create additional webhooks from the **Incoming Webhooks** page.
-5. Add the generated incoming webhook URL as [a repository secret](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions#creating-secrets-for-a-repository) called `SLACK_WEBHOOK_URL`.
-6. [Add this Action as a step](https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions#jobsjob_idsteps) to your GitHub workflow and provide an input payload to send as a message.
+1. [Create a Slack app](https://api.slack.com/apps/new) for your workspace: choose **From a manifest**, pick the workspace, and paste the app manifest below. It adds the [`incoming-webhook`](/reference/scopes/incoming-webhook) bot scope and turns on incoming webhooks.
+2. Install the app to your workspace and select a channel to notify from the **Install App** page.
+3. Create additional webhooks from the **Incoming Webhooks** page.
+4. Add the generated incoming webhook URL as [a repository secret](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions#creating-secrets-for-a-repository) called `SLACK_WEBHOOK_URL`.
+5. [Add this Action as a step](https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions#jobsjob_idsteps) to your GitHub workflow and provide an input payload to send as a message.
+
+Slack app manifest
+
+```js reference
+https://github.com/slackapi/slack-github-action/blob/main/example-workflows/Technique_3_Slack_Incoming_Webhook/incoming.manifest.json
+```
+
+To use an existing app instead, add the `incoming-webhook` bot scope on the **OAuth & Permissions** page of its [app settings](https://api.slack.com/apps), then continue from the second step.
 
 The webhook URL will resemble something like so:
 
