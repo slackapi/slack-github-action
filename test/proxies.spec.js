@@ -3,7 +3,6 @@ import http from "node:http";
 import { beforeEach, describe, it } from "node:test";
 import { errors as undiciErrors } from "undici";
 import Config from "../src/config.js";
-import SlackError from "../src/errors.js";
 import { fetch, proxies } from "../src/proxies.js";
 import { mocks } from "./index.spec.js";
 
@@ -94,23 +93,15 @@ describe("proxies", () => {
       assert.strictEqual(fetchFn, undefined);
     });
 
-    it("fails to configure a fetch with an invalid proxied url", async () => {
+    it("fails to configure a fetch with an invalid proxied url", () => {
       mocks.inputs.set("method", "chat.postMessage");
       mocks.inputs.set("proxy", "not-a-url");
       mocks.inputs.set("token", "xoxb-example");
-      try {
-        const config = new Config(mocks.core);
-        fetch(config);
-        assert.fail("An invalid proxy URL was not thrown as error!");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes("Failed to configure the HTTPS proxy"),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      const config = new Config(mocks.core);
+      assert.throws(() => fetch(config), {
+        message: "Failed to configure the HTTPS proxy",
+        name: "SlackError",
+      });
     });
   });
 
@@ -150,40 +141,26 @@ describe("proxies", () => {
       assert.ok(dispatcher);
     });
 
-    it("fails to configure a dispatcher with an invalid proxied url", async () => {
+    it("fails to configure a dispatcher with an invalid proxied url", () => {
       mocks.inputs.set("webhook", "https://hooks.slack.com");
       mocks.inputs.set("webhook-type", "incoming-webhook");
       mocks.inputs.set("proxy", "https://");
-      try {
-        const config = new Config(mocks.core);
-        proxies(config, config.inputs.webhook);
-        assert.fail("An invalid proxy URL was not thrown as error!");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes("Failed to configure the HTTPS proxy"),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      const config = new Config(mocks.core);
+      assert.throws(() => proxies(config, config.inputs.webhook), {
+        message: "Failed to configure the HTTPS proxy",
+        name: "SlackError",
+      });
     });
 
-    it("fails to configure a dispatcher with an unknown url protocol", async () => {
+    it("fails to configure a dispatcher with an unknown url protocol", () => {
       mocks.inputs.set("webhook", "https://hooks.slack.com");
       mocks.inputs.set("webhook-type", "incoming-webhook");
       mocks.inputs.set("proxy", "ssh://example.com");
-      try {
-        const config = new Config(mocks.core);
-        proxies(config, config.inputs.webhook);
-        assert.fail("An unknown URL protocol was not thrown as error!");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(err.message.includes("Unsupported URL protocol"));
-        } else {
-          assert.fail(err);
-        }
-      }
+      const config = new Config(mocks.core);
+      assert.throws(() => proxies(config, config.inputs.webhook), {
+        message: "Unsupported URL protocol: ssh://example.com",
+        name: "SlackError",
+      });
     });
   });
 });
