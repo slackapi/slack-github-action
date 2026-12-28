@@ -1,4 +1,4 @@
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import webhook from "@slack/webhook";
 import Config from "../src/config.js";

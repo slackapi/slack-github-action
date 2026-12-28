@@ -1,4 +1,4 @@
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import { beforeEach, describe, it, mock } from "node:test";
 import webapi from "@slack/web-api";
 import Client from "../src/client.js";
@@ -323,7 +323,7 @@ describe("client", () => {
         throw response;
       });
       await send(mocks.core);
-      assert.strictEqual(mocks.core.setFailed.mock.callCount(), 0);
+      assert.equal(mocks.core.setFailed.mock.callCount(), 0);
       assert.equal(mocks.core.setOutput.mock.calls[0].arguments[0], "ok");
       assert.equal(mocks.core.setOutput.mock.calls[0].arguments[1], false);
       assert.equal(mocks.core.setOutput.mock.calls[1].arguments[0], "response");
@@ -367,7 +367,7 @@ describe("client", () => {
         throw new webapi.WebAPIPlatformError(response);
       });
       await send(mocks.core);
-      assert.strictEqual(mocks.core.setFailed.mock.callCount(), 0);
+      assert.equal(mocks.core.setFailed.mock.callCount(), 0);
       assert.equal(mocks.core.setOutput.mock.calls[0].arguments[0], "ok");
       assert.equal(mocks.core.setOutput.mock.calls[0].arguments[1], false);
       assert.equal(mocks.core.setOutput.mock.calls[1].arguments[0], "response");
@@ -387,7 +387,7 @@ describe("client", () => {
         throw new webapi.WebAPIRateLimitedError(12);
       });
       await send(mocks.core);
-      assert.strictEqual(mocks.core.setFailed.mock.callCount(), 0);
+      assert.equal(mocks.core.setFailed.mock.callCount(), 0);
       assert.equal(mocks.core.setOutput.mock.calls[0].arguments[0], "ok");
       assert.equal(mocks.core.setOutput.mock.calls[0].arguments[1], false);
       assert.equal(mocks.core.setOutput.mock.calls[1].arguments[0], "response");

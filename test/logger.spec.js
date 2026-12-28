@@ -17,7 +17,7 @@ describe("logger", () => {
       it(label, () => {
         mocks.core.isDebug.mock.mockImplementation(() => isDebug);
         const { logger } = new Logger(mocks.core);
-        assert.strictEqual(logger.getLevel(), LogLevel[label.toUpperCase()]);
+        assert.equal(logger.getLevel(), LogLevel[label.toUpperCase()]);
       });
     });
   });

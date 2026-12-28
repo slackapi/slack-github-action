@@ -1,4 +1,4 @@
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import path from "node:path";
 import { beforeEach, describe, it } from "node:test";
 import { YAMLException } from "js-yaml";
@@ -320,7 +320,7 @@ describe("content", () => {
             err.message,
             "Invalid input! Failed to parse contents of the provided payload",
           );
-          assert.notStrictEqual(err.cause?.values, undefined);
+          assert.notEqual(err.cause?.values, undefined);
           assert.equal(err.cause.values.length, 2);
           const [jsonError, yamlError] = err.cause.values;
           assert.ok(jsonError instanceof SyntaxError);
@@ -588,7 +588,7 @@ describe("content", () => {
             err.message,
             "Invalid input! Failed to parse contents of the provided payload file",
           );
-          assert.notStrictEqual(err.cause?.values, undefined);
+          assert.notEqual(err.cause?.values, undefined);
           assert.equal(err.cause.values.length, 1);
           assert.equal(
             err.cause.values[0].message,
@@ -615,7 +615,7 @@ describe("content", () => {
             err.message,
             "Invalid input! Failed to parse contents of the provided payload file",
           );
-          assert.notStrictEqual(err.cause?.values, undefined);
+          assert.notEqual(err.cause?.values, undefined);
           assert.equal(err.cause.values.length, 1);
           assert.ok(err.cause.values[0] instanceof SyntaxError);
           return true;
@@ -638,7 +638,7 @@ describe("content", () => {
             err.message,
             "Invalid input! Failed to parse contents of the provided payload file",
           );
-          assert.notStrictEqual(err.cause?.values, undefined);
+          assert.notEqual(err.cause?.values, undefined);
           assert.equal(err.cause.values.length, 1);
           assert.ok(err.cause.values[0] instanceof YAMLException);
           return true;

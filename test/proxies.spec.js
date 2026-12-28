@@ -1,4 +1,4 @@
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import http from "node:http";
 import { beforeEach, describe, it } from "node:test";
 import { errors as undiciErrors } from "undici";
@@ -18,7 +18,7 @@ describe("proxies", () => {
       mocks.inputs.set("token", "xoxb-example");
       const config = new Config(mocks.core);
       const fetchFn = fetch(config);
-      assert.strictEqual(typeof fetchFn, "function");
+      assert.equal(typeof fetchFn, "function");
     });
 
     it("dispatches requests through the proxy with correct request handler", async () => {
@@ -80,7 +80,7 @@ describe("proxies", () => {
         server.closeAllConnections();
         server.close();
       }
-      assert.strictEqual(received.host, "slack-github-action.invalid");
+      assert.equal(received.host, "slack-github-action.invalid");
       assert.match(received.type, /^multipart\/form-data; boundary=/);
       assert.match(received.body, /filename="example.txt"[\s\S]*example/);
     });
@@ -90,7 +90,7 @@ describe("proxies", () => {
       mocks.inputs.set("token", "xoxb-example");
       const config = new Config(mocks.core);
       const fetchFn = fetch(config);
-      assert.strictEqual(fetchFn, undefined);
+      assert.equal(fetchFn, undefined);
     });
 
     it("fails to configure a fetch with an invalid proxied url", () => {
@@ -111,7 +111,7 @@ describe("proxies", () => {
       mocks.inputs.set("webhook-type", "incoming-webhook");
       const config = new Config(mocks.core);
       const dispatcher = proxies(config, config.inputs.webhook);
-      assert.strictEqual(dispatcher, undefined);
+      assert.equal(dispatcher, undefined);
     });
 
     it("skips proxying a non-https destination altogether", async () => {
@@ -120,7 +120,7 @@ describe("proxies", () => {
       mocks.inputs.set("proxy", "https://example.com");
       const config = new Config(mocks.core);
       const dispatcher = proxies(config, config.inputs.webhook);
-      assert.strictEqual(dispatcher, undefined);
+      assert.equal(dispatcher, undefined);
     });
 
     it("returns a proxy dispatcher for the provided https proxy", async () => {
