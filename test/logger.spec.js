@@ -15,7 +15,7 @@ describe("logger", () => {
       ["info", false],
     ].forEach(([label, isDebug]) => {
       it(label, () => {
-        mocks.core.isDebug.returns(isDebug);
+        mocks.core.isDebug.mock.mockImplementation(() => isDebug);
         const { logger } = new Logger(mocks.core);
         assert.strictEqual(logger.getLevel(), LogLevel[label.toUpperCase()]);
       });

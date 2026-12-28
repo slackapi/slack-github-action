@@ -11,42 +11,69 @@ concurrency: ${{ github.workflow }}-${{ github.ref }}
 jobs:
   changelog:
     name: Changelog
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: changeset
     outputs:
-      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
+      hasChangesets: ${{ steps.changesets.outputs.has-changesets }}
       releaseExists: ${{ steps.published.outputs.exists }}
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - name: Checkout repo
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          cache: npm
-          cache-dependency-path: package-lock.json
           node-version-file: .nvmrc
+          package-manager-cache: false
 
       - name: Install dependencies
-        run: npm ci --verbose
+        run: npm ci --ignore-scripts --verbose
+
+      - name: Decide next version
+        id: version
+        run: |
+          title="chore: release"
+          if npx changeset status --output="${RUNNER_TEMP}/status.json"; then
+            next=$(jq -r '[.releases[] | select(.type != "none")][0].newVersion // empty' "${RUNNER_TEMP}/status.json")
+            if [ -n "$next" ]; then
+              title="chore: release slack-github-action v${next}"
+            fi
+          else
+            echo "::warning::changeset status failed, using the default release title"
+          fi
+          echo "title=${title}" >> "$GITHUB_OUTPUT"
+
+      - name: Gather credentials
+        id: credentials
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
 
       - name: Update release PR
         id: changesets
-        uses: changesets/action@6a0a831ff30acef54f2c6aa1cbbc1096b066edaf # v1.7.0
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
-          commit: "chore: release"
-          title: "chore: release"
-          version: npm run version
+          commit-message: ${{ steps.version.outputs.title }}
+          github-token: ${{ steps.credentials.outputs.token }}
+          pr-draft: create
+          pr-title: ${{ steps.version.outputs.title }}
+          version-script: npm run version
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          npm_config_ignore_scripts: true
 
       - name: Check if publish is needed
         id: published
-        if: steps.changesets.outputs.hasChangesets == 'false'
+        if: steps.changesets.outputs.has-changesets == 'false'
         run: |
           VERSION=$(node -p "require('./package.json').version")
           if gh release view "v${VERSION}" &>/dev/null; then
@@ -57,18 +84,52 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  build:
+    name: Build
+    if: github.ref == 'refs/heads/main' && needs.changelog.outputs.hasChangesets == 'false' && needs.changelog.outputs.releaseExists == 'false'
+    runs-on: ubuntu-latest
+    needs: changelog
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --verbose
+
+      - name: Build a production release
+        run: npm run build
+
+      - name: Upload the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: dist
+          path: dist/
+
   publish:
     name: Publish
-    needs: changelog
-    if: needs.changelog.outputs.hasChangesets == 'false' && needs.changelog.outputs.releaseExists == 'false'
     runs-on: ubuntu-latest
+    needs: build
     environment: publish
+    outputs:
+      releaseExists: ${{ steps.check.outputs.exists }}
+      version: ${{ steps.version.outputs.version }}
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Gather credentials
         id: credentials
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.GH_APP_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
@@ -77,23 +138,15 @@ jobs:
           permission-contents: write
 
       - name: Checkout repo
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: true
-          token: ${{ steps.credentials.outputs.token }}
+          persist-credentials: false
 
-      - name: Setup Node
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - name: Download the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          cache: npm
-          cache-dependency-path: package-lock.json
-          node-version-file: .nvmrc
-
-      - name: Install dependencies
-        run: npm ci --verbose
-
-      - name: Build a production release
-        run: npm run build
+          name: dist
+          path: dist/
 
       - name: Gather version
         id: version
@@ -131,16 +184,19 @@ jobs:
           git checkout HEAD -- cli/
           git add --force dist/
           git commit -m "chore: release"
-          git push origin "release/$VERSION"
           SHA=$(git rev-parse HEAD)
           git tag -f "$MAJOR" "$SHA"
           git tag -f "$MINOR" "$SHA"
-          git push -f origin "$MAJOR" "$MINOR"
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            git push --atomic --force origin "release/$VERSION" "refs/tags/$MAJOR" "refs/tags/$MINOR"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
         env:
           VERSION: ${{ steps.version.outputs.version }}
           MAJOR: ${{ steps.version.outputs.major }}
           MINOR: ${{ steps.version.outputs.minor }}
+          GH_TOKEN: ${{ steps.credentials.outputs.token }}
 
       - name: Create GitHub release
         if: steps.check.outputs.exists == 'false'
@@ -150,13 +206,21 @@ jobs:
           SHA: ${{ steps.release.outputs.sha }}
           GH_TOKEN: ${{ steps.credentials.outputs.token }}
 
+  notify:
+    name: Notify
+    if: needs.publish.outputs.releaseExists == 'false' && github.repository == 'slackapi/slack-github-action'
+    runs-on: ubuntu-latest
+    needs: publish
+    permissions:
+      contents: read
+    steps:
       - name: Notify Slack
-        if: steps.check.outputs.exists == 'false'
-        uses: slackapi/slack-github-action@03ea5433c137af7c0495bc0cad1af10403fc800c # v3.0.2
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
+          errors: true
           webhook: ${{ secrets.SLACK_RELEASE_ANNOUNCEMENTS_WEBHOOK_URL }}
           webhook-type: webhook-trigger
           payload: |
-            action_url: "https://github.com/${{ github.repository }}/releases/tag/${{ steps.version.outputs.version }}"
-            message: "Slack GitHub Action ${{ steps.version.outputs.version }}"
+            action_url: "https://github.com/${{ github.repository }}/releases/tag/${{ needs.publish.outputs.version }}"
+            message: "Slack GitHub Action ${{ needs.publish.outputs.version }}"
             repository: "${{ github.repository }}"

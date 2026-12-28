@@ -1,7 +1,7 @@
 import fs from "node:fs";
+import { mock } from "node:test";
 import webapi from "@slack/web-api";
-import axios, { AxiosError } from "axios";
-import sinon from "sinon";
+import webhook from "@slack/webhook";
 
 /**
  * Hello experimenter! These tests are here to confirm that the happy paths keep
@@ -20,71 +20,53 @@ import sinon from "sinon";
  */
 export class Mock {
   /**
-   * @typedef Errors - A collection of mocked errors to use in tests.
-   * @prop {Object.<string, AxiosError>} axios - The mocked axios errors.
-   */
-
-  /**
-   * The mocked errors.
-   * @type {Errors}
-   */
-  errors = {
-    axios: {
-      network_failed: new AxiosError("network_failed"),
-    },
-  };
-
-  /**
    * Setup stubbed dependencies and configure default input arguments for all
    * tests.
    *
    * @see {@link ../action.yml}
    */
   constructor() {
-    this.sandbox = sinon.createSandbox();
-    this.axios = this.sandbox.stub(axios);
-    this.calls = this.sandbox.stub(webapi.WebClient.prototype, "apiCall");
-    this.core = {
-      debug: this.sandbox.stub(),
-      error: this.sandbox.stub(),
-      getInput: this.sandbox.stub(),
-      getBooleanInput: this.sandbox.stub(),
-      info: this.sandbox.stub(),
-      isDebug: this.sandbox.stub(),
-      setFailed: this.sandbox.stub(),
-      setOutput: this.sandbox.stub(),
-      setSecret: this.sandbox.stub(),
-      warning: this.sandbox.stub(),
-    };
-    this.fs = this.sandbox.stub(fs);
-    this.webapi = {
-      WebClient: function () {
-        this.apiCall = () => ({
-          ok: true,
-        });
-      },
-    };
-    this.core.getInput.withArgs("errors").returns("false");
-    this.core.getInput.withArgs("retries").returns("5");
+    this.reset();
   }
 
   /**
-   * Testing interface that removes internal state from existing stubs.
+   * Testing interface that restores existing mocks and replaces these with new
+   * mocks without internal state.
+   *
+   * Values returned from inputs and files are matched to the arguments of the
+   * call using the "inputs", "booleanInputs", and "files" maps.
    */
   reset() {
-    this.sandbox.reset();
-    this.axios.post.resetHistory();
-    this.calls.resetHistory();
-    this.core.debug.reset();
-    this.core.error.reset();
-    this.core.getInput.reset();
-    this.core.getBooleanInput.reset();
-    this.core.info.reset();
-    this.core.isDebug.reset();
-    this.core.setFailed.reset();
-    this.core.setOutput.reset();
-    this.core.setSecret.reset();
-    this.core.warning.reset();
+    mock.reset();
+    this.booleanInputs = new Map();
+    this.files = new Map();
+    this.inputs = new Map([
+      ["errors", "false"],
+      ["retries", "5"],
+    ]);
+    this.calls = mock.method(
+      webapi.WebClient.prototype,
+      "apiCall",
+      () => undefined,
+    );
+    this.core = {
+      debug: mock.fn(),
+      error: mock.fn(),
+      getInput: mock.fn((name) => this.inputs.get(name)),
+      getBooleanInput: mock.fn((name) => this.booleanInputs.get(name)),
+      info: mock.fn(),
+      isDebug: mock.fn(),
+      setFailed: mock.fn(),
+      setOutput: mock.fn(),
+      setSecret: mock.fn(),
+      warning: mock.fn(),
+    };
+    this.fetch = mock.method(globalThis, "fetch", () => undefined);
+    this.fs = {
+      readFileSync: mock.method(fs, "readFileSync", (file, encoding) =>
+        encoding === "utf-8" ? this.files.get(file) : undefined,
+      ),
+    };
     this.webapi = {
       WebClient: function () {
         this.apiCall = () => ({
@@ -92,8 +74,18 @@ export class Mock {
         });
       },
     };
-    this.core.getInput.withArgs("errors").returns("false");
-    this.core.getInput.withArgs("retries").returns("5");
+    this.webhook = {
+      incoming: mock.method(
+        webhook.IncomingWebhook.prototype,
+        "send",
+        () => undefined,
+      ),
+      trigger: mock.method(
+        webhook.WebhookTrigger.prototype,
+        "send",
+        () => undefined,
+      ),
+    };
     process.env.SLACK_TOKEN = "";
     process.env.SLACK_WEBHOOK_URL = "";
   }

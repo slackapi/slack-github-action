@@ -1,6 +1,6 @@
 {
   "name": "@slack/slack-github-action",
-  "version": "3.0.3",
+  "version": "4.1.0",
   "private": true,
   "description": "The official Slack GitHub Action. Use this to send data into your Slack workspace",
   "main": "dist/index.js",
@@ -44,25 +44,24 @@
   "dependencies": {
     "@actions/core": "^3.0.1",
     "@actions/github": "^9.1.1",
-    "@slack/logger": "^4.0.1",
-    "@slack/web-api": "^7.15.1",
-    "axios": "^1.16.0",
-    "axios-retry": "^4.5.0",
+    "@slack/logger": "^5.0.0",
+    "@slack/web-api": "^8.10.0",
+    "@slack/webhook": "^8.1.2",
     "flat": "^6.0.1",
-    "https-proxy-agent": "^8.0.0",
-    "js-yaml": "^4.1.1",
-    "markup-js": "^1.5.21"
+    "js-yaml": "^5.6.1",
+    "markup-js": "^1.5.21",
+    "undici": "^7.30.5"
+  },
+  "overrides": {
+    "undici-types": "$undici"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.4.13",
-    "@changesets/cli": "^2.31.0",
-    "@types/flat": "^5.0.5",
+    "@biomejs/biome": "^2.6.11",
+    "@changesets/cli": "^3.2.0",
     "@types/js-yaml": "^4.0.9",
     "@types/markup-js": "^1.5.0",
-    "@types/node": "^24.12.2",
-    "@types/sinon": "^21.0.0",
-    "@vercel/ncc": "^0.38.4",
-    "sinon": "^21.0.3",
-    "typescript": "^6.0.2"
+    "@types/node": "^24.19.5",
+    "@vercel/ncc": "^0.45.1",
+    "typescript": "^7.1.2"
   }
 }
