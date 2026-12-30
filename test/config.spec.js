@@ -1,5 +1,5 @@
-import assert from "node:assert";
-import { beforeEach, describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import webapi from "@slack/web-api";
 import webhook from "@slack/webhook";
 import Config from "../src/config.js";
@@ -84,18 +84,16 @@ describe("config", () => {
       );
     });
 
-    it("errors when both the token and webhook is provided", async () => {
+    it("errors when both the token and webhook is provided", () => {
       mocks.inputs.set("token", "xoxb-example");
       mocks.inputs.set("webhook", "https://example.com");
-      try {
-        new Config(mocks.core);
-        assert.fail("Failed to error when invalid inputs are provided");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Invalid input! Either the token or webhook is required - not both.",
-            ),
+      assert.throws(
+        () => new Config(mocks.core),
+        (err) => {
+          assert.ok(err instanceof SlackError);
+          assert.equal(
+            err.message,
+            "Invalid input! Either the token or webhook is required - not both.",
           );
           assert.ok(
             mocks.core.setSecret.mock.calls.some(
@@ -107,161 +105,119 @@ describe("config", () => {
               (call) => call.arguments[0] === "https://example.com",
             ),
           );
-        } else {
-          assert.fail(err);
-        }
-      }
+          return true;
+        },
+      );
     });
 
-    it("errors if the method is provided without a token", async () => {
+    it("errors if the method is provided without a token", () => {
       mocks.inputs.set("method", "chat.postMessage");
-      try {
-        new Config(mocks.core);
-        assert.fail("Failed to error when invalid inputs are provided");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Missing input! A token must be provided to use the method decided.",
-            ),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      assert.throws(() => new Config(mocks.core), {
+        message:
+          "Missing input! A token must be provided to use the method decided.",
+        name: "SlackError",
+      });
     });
 
-    it("errors if neither the token or webhook is provided", async () => {
-      try {
-        new Config(mocks.core);
-        assert.fail("Failed to error when invalid inputs are provided");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Missing input! Either a method or webhook is required to take action.",
-            ),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+    it("errors if neither the token or webhook is provided", () => {
+      assert.throws(() => new Config(mocks.core), {
+        message:
+          "Missing input! Either a method or webhook is required to take action.",
+        name: "SlackError",
+      });
     });
 
-    it("errors if a webhook is provided without the type", async () => {
+    it("errors if a webhook is provided without the type", () => {
       mocks.inputs.set("webhook", "https://example.com");
-      try {
-        new Config(mocks.core);
-        assert.fail("Failed to error when invalid inputs are provided");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Missing input! The webhook type must be 'incoming-webhook' or 'webhook-trigger'.",
-            ),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      assert.throws(() => new Config(mocks.core), {
+        message:
+          "Missing input! The webhook type must be 'incoming-webhook' or 'webhook-trigger'.",
+        name: "SlackError",
+      });
     });
 
-    it("errors if the webhook type does not match techniques", async () => {
+    it("errors if the webhook type does not match techniques", () => {
       mocks.inputs.set("webhook", "https://example.com");
       mocks.inputs.set("webhook-type", "post");
-      try {
-        new Config(mocks.core);
-        assert.fail("Failed to error when invalid inputs are provided");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Invalid input! The webhook type must be 'incoming-webhook' or 'webhook-trigger'.",
-            ),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      assert.throws(() => new Config(mocks.core), {
+        message:
+          "Invalid input! The webhook type must be 'incoming-webhook' or 'webhook-trigger'.",
+        name: "SlackError",
+      });
     });
   });
 
   describe("instrument", () => {
-    it("adds metadata to webapi with package name and version", async () => {
+    const originalWebapi = Object.getOwnPropertyDescriptor(
+      webapi,
+      "addAppMetadata",
+    );
+    const originalWebhook = Object.getOwnPropertyDescriptor(
+      webhook,
+      "addAppMetadata",
+    );
+
+    afterEach(() => {
+      Object.defineProperty(webapi, "addAppMetadata", originalWebapi);
+      Object.defineProperty(webhook, "addAppMetadata", originalWebhook);
+    });
+
+    it("adds metadata to webapi with package name and version", () => {
       const stub = mock.fn();
-      const original = Object.getOwnPropertyDescriptor(
-        webapi,
-        "addAppMetadata",
-      );
       Object.defineProperty(webapi, "addAppMetadata", {
         value: stub,
         configurable: true,
       });
-      try {
-        mocks.inputs.set("method", "chat.postMessage");
-        mocks.inputs.set("token", "xoxb-example");
-        new Config(mocks.core);
-        assert.equal(stub.mock.callCount(), 1);
-        const { name, version } = stub.mock.calls[0].arguments[0];
-        assert.equal(name, "@slack/slack-github-action");
-        assert.ok(version);
-      } finally {
-        Object.defineProperty(webapi, "addAppMetadata", original);
-      }
+      mocks.inputs.set("method", "chat.postMessage");
+      mocks.inputs.set("token", "xoxb-example");
+      new Config(mocks.core);
+      assert.equal(stub.mock.callCount(), 1);
+      const { name, version } = stub.mock.calls[0].arguments[0];
+      assert.equal(name, "@slack/slack-github-action");
+      assert.ok(version);
     });
 
-    it("adds metadata to webhook with package name and version", async () => {
+    it("adds metadata to webhook with package name and version", () => {
       const stub = mock.fn();
-      const original = Object.getOwnPropertyDescriptor(
-        webhook,
-        "addAppMetadata",
-      );
       Object.defineProperty(webhook, "addAppMetadata", {
         value: stub,
         configurable: true,
       });
-      try {
-        mocks.inputs.set("webhook", "https://hooks.slack.com");
-        mocks.inputs.set("webhook-type", "incoming-webhook");
-        new Config(mocks.core);
-        assert.equal(stub.mock.callCount(), 1);
-        const { name, version } = stub.mock.calls[0].arguments[0];
-        assert.equal(name, "@slack/slack-github-action");
-        assert.ok(version);
-      } finally {
-        Object.defineProperty(webhook, "addAppMetadata", original);
-      }
+      mocks.inputs.set("webhook", "https://hooks.slack.com");
+      mocks.inputs.set("webhook-type", "incoming-webhook");
+      new Config(mocks.core);
+      assert.equal(stub.mock.callCount(), 1);
+      const { name, version } = stub.mock.calls[0].arguments[0];
+      assert.equal(name, "@slack/slack-github-action");
+      assert.ok(version);
     });
   });
 
-  describe("mask", async () => {
+  describe("mask", () => {
     it("treats the provided token as a secret", async () => {
       mocks.inputs.set("token", "xoxb-example");
-      try {
-        await send(mocks.core);
-        assert.fail("Failed to error for incomplete inputs while testing");
-      } catch {
-        assert.ok(
-          mocks.core.setSecret.mock.calls.some(
-            (call) => call.arguments[0] === "xoxb-example",
-          ),
-        );
-      }
+      await assert.rejects(
+        () => send(mocks.core),
+        (_) => {
+          assert.ok(
+            mocks.core.setSecret.mock.calls.some(
+              (call) => call.arguments[0] === "xoxb-example",
+            ),
+          );
+          return true;
+        },
+      );
     });
 
     it("treats the provided webhook as a secret", async () => {
       mocks.inputs.set("webhook", "https://slack.com");
       mocks.inputs.set("webhook-type", "incoming-webhook");
-      try {
-        await send(mocks.core);
-        assert.fail("Failed to error for incomplete inputs while testing");
-      } catch {
-        assert.ok(
-          mocks.core.setSecret.mock.calls.some(
-            (call) => call.arguments[0] === "https://slack.com",
-          ),
-        );
-      }
+      await send(mocks.core);
+      assert.ok(
+        mocks.core.setSecret.mock.calls.some(
+          (call) => call.arguments[0] === "https://slack.com",
+        ),
+      );
     });
   });
 
@@ -273,19 +229,7 @@ describe("config", () => {
       mocks.inputs.set("retries", " rapid ");
       mocks.inputs.set("webhook", "https://hooks.slack.com");
       mocks.inputs.set("webhook-type", "incoming-webhook");
-      try {
-        await send(mocks.core);
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              'Invalid input! An unknown "retries" value was used: FOREVER',
-            ),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      await send(mocks.core);
     });
 
     it("errors if an invalid retries option is provided", async () => {
@@ -295,19 +239,10 @@ describe("config", () => {
       mocks.inputs.set("retries", "FOREVER");
       mocks.inputs.set("webhook", "https://hooks.slack.com");
       mocks.inputs.set("webhook-type", "incoming-webhook");
-      try {
-        await send(mocks.core);
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              'Invalid input! An unknown "retries" value was used: FOREVER',
-            ),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      await assert.rejects(() => send(mocks.core), {
+        message: 'Invalid input! An unknown "retries" value was used: FOREVER',
+        name: "SlackError",
+      });
     });
   });
 });

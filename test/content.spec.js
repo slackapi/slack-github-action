@@ -1,4 +1,4 @@
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import path from "node:path";
 import { beforeEach, describe, it } from "node:test";
 import { YAMLException } from "js-yaml";
@@ -43,24 +43,16 @@ describe("content", () => {
     it("errors if both a payload and file path are provided", async () => {
       mocks.inputs.set("payload", `"message"="hello"`);
       mocks.inputs.set("payload-file-path", "example.json");
-      try {
-        await send(mocks.core);
-        assert.fail("Failed to throw for invalid input");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Invalid input! Just the payload or payload file path is required.",
-            ),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+
+      await assert.rejects(() => send(mocks.core), {
+        message:
+          "Invalid input! Just the payload or payload file path is required.",
+        name: "SlackError",
+      });
     });
   });
 
-  describe("payload", async () => {
+  describe("payload", () => {
     it("parses complete YAML from the input payload", async () => {
       mocks.inputs.set(
         "payload",
@@ -312,47 +304,35 @@ describe("content", () => {
           payloadFilePath: "unknown.json",
         },
       };
-      try {
-        new Content().getContentPayload(config);
-        assert.fail("Failed to throw for missing payload content");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Invalid input! No payload content was provided",
-            ),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      assert.throws(() => new Content().getContentPayload(config), {
+        message: "Invalid input! No payload content was provided",
+        name: "SlackError",
+      });
     });
 
     it("fails if invalid JSON exists in the input payload", async () => {
       mocks.inputs.set("payload", "{");
-      try {
-        await send(mocks.core);
-        assert.fail("Failed to throw for invalid JSON");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Invalid input! Failed to parse contents of the provided payload",
-            ),
+      await assert.rejects(
+        () => send(mocks.core),
+        (err) => {
+          assert.ok(err instanceof SlackError);
+          assert.equal(
+            err.message,
+            "Invalid input! Failed to parse contents of the provided payload",
           );
-          assert.notStrictEqual(err.cause?.values, undefined);
+          assert.notEqual(err.cause?.values, undefined);
           assert.equal(err.cause.values.length, 2);
           const [jsonError, yamlError] = err.cause.values;
           assert.ok(jsonError instanceof SyntaxError);
           assert.ok(yamlError instanceof YAMLException);
-        } else {
-          assert.fail(err);
-        }
-      }
+
+          return true;
+        },
+      );
     });
   });
 
-  describe("payload file", async () => {
+  describe("payload file", () => {
     it("parses complete YAML from the input payload file", async () => {
       mocks.inputs.set("payload-file-path", "example.yaml");
       mocks.files.set(
@@ -582,61 +562,41 @@ describe("content", () => {
           payload: "LGTM",
         },
       };
-      try {
-        new Content().getContentPayloadFilePath(config);
-        assert.fail("Failed to throw for the wrong payload type");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes("Invalid input! No payload found for content"),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      assert.throws(() => new Content().getContentPayloadFilePath(config), {
+        message: "Invalid input! No payload found for content",
+        name: "SlackError",
+      });
     });
 
     it("fails to parse a file path that does not exist", async () => {
       mocks.inputs.set("payload-file-path", "unknown.json");
-      try {
-        await send(mocks.core);
-        assert.fail("Failed to throw for nonexistent files");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Invalid input! Failed to parse contents of the provided payload file",
-            ),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      await assert.rejects(() => send(mocks.core), {
+        message:
+          "Invalid input! Failed to parse contents of the provided payload file",
+        name: "SlackError",
+      });
     });
 
     it("fails to parse a file with an unknown extension", async () => {
       mocks.inputs.set("payload-file-path", "unknown.md");
-      try {
-        await send(mocks.core);
-        assert.fail("Failed to throw for an unknown extension");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Invalid input! Failed to parse contents of the provided payload file",
-            ),
+
+      await assert.rejects(
+        () => send(mocks.core),
+        (err) => {
+          assert.ok(err instanceof SlackError);
+          assert.equal(
+            err.message,
+            "Invalid input! Failed to parse contents of the provided payload file",
           );
-          assert.notStrictEqual(err.cause?.values, undefined);
+          assert.notEqual(err.cause?.values, undefined);
           assert.equal(err.cause.values.length, 1);
-          assert.ok(
-            err.cause.values[0].message.includes(
-              "Invalid input! Failed to parse file extension unknown.md",
-            ),
+          assert.equal(
+            err.cause.values[0].message,
+            "Invalid input! Failed to parse file extension unknown.md",
           );
-        } else {
-          assert.fail(err);
-        }
-      }
+          return true;
+        },
+      );
     });
 
     it("fails if invalid JSON exists in the input payload", async () => {
@@ -646,23 +606,21 @@ describe("content", () => {
         `{
             "message": "a truncated file without an end`,
       );
-      try {
-        await send(mocks.core);
-        assert.fail("Failed to throw for invalid JSON");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Invalid input! Failed to parse contents of the provided payload file",
-            ),
+
+      await assert.rejects(
+        () => send(mocks.core),
+        (err) => {
+          assert.ok(err instanceof SlackError);
+          assert.equal(
+            err.message,
+            "Invalid input! Failed to parse contents of the provided payload file",
           );
-          assert.notStrictEqual(err.cause?.values, undefined);
+          assert.notEqual(err.cause?.values, undefined);
           assert.equal(err.cause.values.length, 1);
           assert.ok(err.cause.values[0] instanceof SyntaxError);
-        } else {
-          assert.fail(err);
-        }
-      }
+          return true;
+        },
+      );
     });
 
     it("fails if invalid YAML exists in the input payload", async () => {
@@ -671,23 +629,21 @@ describe("content", () => {
         path.resolve("example.yaml"),
         `- "message": "assigned": "values"`,
       );
-      try {
-        await send(mocks.core);
-        assert.fail("Failed to throw for invalid YAML");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes(
-              "Invalid input! Failed to parse contents of the provided payload file",
-            ),
+
+      await assert.rejects(
+        () => send(mocks.core),
+        (err) => {
+          assert.ok(err instanceof SlackError);
+          assert.equal(
+            err.message,
+            "Invalid input! Failed to parse contents of the provided payload file",
           );
-          assert.notStrictEqual(err.cause?.values, undefined);
+          assert.notEqual(err.cause?.values, undefined);
           assert.equal(err.cause.values.length, 1);
           assert.ok(err.cause.values[0] instanceof YAMLException);
-        } else {
-          assert.fail(err);
-        }
-      }
+          return true;
+        },
+      );
     });
   });
 });

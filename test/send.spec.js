@@ -1,4 +1,4 @@
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import webapi from "@slack/web-api";
 import send from "../src/send.js";
@@ -18,7 +18,7 @@ describe("send", () => {
     mocks.reset();
   });
 
-  describe("techniques", async () => {
+  describe("techniques", () => {
     it("webhook trigger", async () => {
       mocks.inputs.set("webhook", "https://hooks.slack.com");
       mocks.inputs.set("webhook-type", "webhook-trigger");
@@ -87,7 +87,7 @@ describe("send", () => {
         });
       });
       await send(mocks.core);
-      assert.strictEqual(mocks.core.setFailed.mock.callCount(), 0);
+      assert.equal(mocks.core.setFailed.mock.callCount(), 0);
       assert.equal(mocks.core.warning.mock.callCount(), 1);
       assert.match(
         mocks.core.warning.mock.calls[0].arguments[0],
@@ -103,7 +103,7 @@ describe("send", () => {
         throw new Error("invalid_payload");
       });
       await send(mocks.core);
-      assert.strictEqual(mocks.core.setFailed.mock.callCount(), 0);
+      assert.equal(mocks.core.setFailed.mock.callCount(), 0);
       assert.equal(mocks.core.warning.mock.callCount(), 1);
       assert.match(
         mocks.core.warning.mock.calls[0].arguments[0],
@@ -124,7 +124,7 @@ describe("send", () => {
       });
       await assert.rejects(send(mocks.core));
       assert.ok(mocks.core.setFailed.mock.callCount() > 0);
-      assert.strictEqual(mocks.core.warning.mock.callCount(), 0);
+      assert.equal(mocks.core.warning.mock.callCount(), 0);
     });
   });
 });

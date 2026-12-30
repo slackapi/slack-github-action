@@ -1,8 +1,7 @@
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import webhook from "@slack/webhook";
 import Config from "../src/config.js";
-import SlackError from "../src/errors.js";
 import send from "../src/send.js";
 import Webhook from "../src/webhook.js";
 import { mocks } from "./index.spec.js";
@@ -18,26 +17,18 @@ describe("webhook", () => {
       mocks.inputs.set("webhook-type", "webhook-trigger");
       mocks.inputs.set("payload", "drinks: coffee");
       mocks.webhook.trigger.mock.mockImplementation(async () => ({ ok: true }));
-      try {
-        await send(mocks.core);
-        assert.equal(mocks.webhook.trigger.mock.callCount(), 1);
-        assert.deepEqual(mocks.webhook.trigger.mock.calls[0].arguments[0], {
-          drinks: "coffee",
-        });
-        assert.equal(mocks.core.setOutput.mock.calls[0].arguments[0], "ok");
-        assert.equal(mocks.core.setOutput.mock.calls[0].arguments[1], true);
-        assert.equal(
-          mocks.core.setOutput.mock.calls[1].arguments[0],
-          "response",
-        );
-        assert.equal(
-          mocks.core.setOutput.mock.calls[1].arguments[1],
-          JSON.stringify({ ok: true }),
-        );
-      } catch (err) {
-        console.error(err);
-        assert.fail("Failed to send the webhook");
-      }
+      await send(mocks.core);
+      assert.equal(mocks.webhook.trigger.mock.callCount(), 1);
+      assert.deepEqual(mocks.webhook.trigger.mock.calls[0].arguments[0], {
+        drinks: "coffee",
+      });
+      assert.equal(mocks.core.setOutput.mock.calls[0].arguments[0], "ok");
+      assert.equal(mocks.core.setOutput.mock.calls[0].arguments[1], true);
+      assert.equal(mocks.core.setOutput.mock.calls[1].arguments[0], "response");
+      assert.equal(
+        mocks.core.setOutput.mock.calls[1].arguments[1],
+        JSON.stringify({ ok: true }),
+      );
     });
 
     it("sends the parsed payload to the provided incoming webhook", async () => {
@@ -47,26 +38,18 @@ describe("webhook", () => {
       mocks.webhook.incoming.mock.mockImplementation(async () => ({
         text: "ok",
       }));
-      try {
-        await send(mocks.core);
-        assert.equal(mocks.webhook.incoming.mock.callCount(), 1);
-        assert.deepEqual(mocks.webhook.incoming.mock.calls[0].arguments[0], {
-          text: "greetings",
-        });
-        assert.equal(mocks.core.setOutput.mock.calls[0].arguments[0], "ok");
-        assert.equal(mocks.core.setOutput.mock.calls[0].arguments[1], true);
-        assert.equal(
-          mocks.core.setOutput.mock.calls[1].arguments[0],
-          "response",
-        );
-        assert.equal(
-          mocks.core.setOutput.mock.calls[1].arguments[1],
-          JSON.stringify("ok"),
-        );
-      } catch (err) {
-        console.error(err);
-        assert.fail("Failed to send the webhook");
-      }
+      await send(mocks.core);
+      assert.equal(mocks.webhook.incoming.mock.callCount(), 1);
+      assert.deepEqual(mocks.webhook.incoming.mock.calls[0].arguments[0], {
+        text: "greetings",
+      });
+      assert.equal(mocks.core.setOutput.mock.calls[0].arguments[0], "ok");
+      assert.equal(mocks.core.setOutput.mock.calls[0].arguments[1], true);
+      assert.equal(mocks.core.setOutput.mock.calls[1].arguments[0], "response");
+      assert.equal(
+        mocks.core.setOutput.mock.calls[1].arguments[1],
+        JSON.stringify("ok"),
+      );
     });
   });
 
@@ -79,16 +62,10 @@ describe("webhook", () => {
         core: mocks.core,
         inputs: {},
       };
-      try {
-        await new Webhook().post(config);
-        assert.fail("Failed to throw for missing input");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(err.message.includes("No webhook was provided to post to"));
-        } else {
-          assert.fail(err);
-        }
-      }
+      await assert.rejects(() => new Webhook().post(config), {
+        message: /No webhook was provided to post to/,
+        name: "SlackError",
+      });
     });
 
     it("errors when an unknown webhook type is provided", async () => {
@@ -103,18 +80,10 @@ describe("webhook", () => {
           retries: "5",
         },
       };
-      try {
-        await new Webhook().post(config);
-        assert.fail();
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes("Unknown webhook type: unknown-webhook"),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      await assert.rejects(() => new Webhook().post(config), {
+        message: "Unknown webhook type: unknown-webhook",
+        name: "SlackError",
+      });
     });
 
     it("returns the failures from a webhook trigger", async () => {
@@ -125,16 +94,10 @@ describe("webhook", () => {
       mocks.webhook.trigger.mock.mockImplementation(async () => {
         throw new Error("An HTTP protocol error occurred");
       });
-      try {
-        await send(mocks.core);
-        assert.fail();
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(err.message.includes("An HTTP protocol error occurred"));
-        } else {
-          assert.fail(err);
-        }
-      }
+      await assert.rejects(() => send(mocks.core), {
+        message: "An HTTP protocol error occurred",
+        name: "SlackError",
+      });
       assert.equal(mocks.webhook.trigger.mock.callCount(), 1);
       assert.deepEqual(mocks.webhook.trigger.mock.calls[0].arguments[0], {
         drinks: "coffee",
@@ -153,16 +116,10 @@ describe("webhook", () => {
       mocks.webhook.incoming.mock.mockImplementation(async () => {
         throw new Error("An HTTP protocol error occurred");
       });
-      try {
-        await send(mocks.core);
-        assert.fail();
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(err.message.includes("An HTTP protocol error occurred"));
-        } else {
-          assert.fail(err);
-        }
-      }
+      await assert.rejects(() => send(mocks.core), {
+        message: "An HTTP protocol error occurred",
+        name: "SlackError",
+      });
       assert.equal(mocks.webhook.incoming.mock.callCount(), 1);
       assert.deepEqual(mocks.webhook.incoming.mock.calls[0].arguments[0], {
         textt: "oops",

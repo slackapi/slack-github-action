@@ -1,9 +1,8 @@
-import assert from "node:assert";
+import assert from "node:assert/strict";
 import http from "node:http";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { errors as undiciErrors } from "undici";
 import Config from "../src/config.js";
-import SlackError from "../src/errors.js";
 import { fetch, proxies } from "../src/proxies.js";
 import { mocks } from "./index.spec.js";
 
@@ -19,7 +18,7 @@ describe("proxies", () => {
       mocks.inputs.set("token", "xoxb-example");
       const config = new Config(mocks.core);
       const fetchFn = fetch(config);
-      assert.strictEqual(typeof fetchFn, "function");
+      assert.equal(typeof fetchFn, "function");
     });
 
     it("dispatches requests through the proxy with correct request handler", async () => {
@@ -41,49 +40,58 @@ describe("proxies", () => {
       );
     });
 
-    /**
-     * @see {@link https://github.com/slackapi/slack-github-action/pull/675}
-     */
-    it("sends form data through the proxy as a multipart body", async () => {
-      const received = {};
-      const server = http.createServer((req, res) => {
-        const chunks = [];
-        req.on("data", (chunk) => chunks.push(chunk));
-        req.on("end", () => {
-          received.host = req.headers.host;
-          received.type = req.headers["content-type"];
-          received.body = Buffer.concat(chunks).toString();
-          res.end("{}");
+    describe("when sent", () => {
+      let received;
+      let server;
+
+      beforeEach(async () => {
+        received = {};
+        server = http.createServer((req, res) => {
+          const chunks = [];
+          req.on("data", (chunk) => chunks.push(chunk));
+          req.on("end", () => {
+            received.host = req.headers.host;
+            received.type = req.headers["content-type"];
+            received.body = Buffer.concat(chunks).toString();
+            res.end("{}");
+          });
         });
+        server.on("connect", (req, socket, head) => {
+          received.tunnel = req.url;
+          socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+          socket.unshift(head);
+          server.emit("connection", socket);
+        });
+
+        return new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
       });
-      server.on("connect", (req, socket, head) => {
-        received.tunnel = req.url;
-        socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-        socket.unshift(head);
-        server.emit("connection", socket);
+
+      afterEach(() => {
+        server.closeAllConnections();
+        server.close();
       });
-      await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-      mocks.inputs.set("method", "files.uploadV2");
-      mocks.inputs.set("proxy", `http://127.0.0.1:${server.address().port}`);
-      mocks.inputs.set("token", "xoxb-example");
-      mocks.fetch.mock.restore();
-      mocks.fs.readFileSync.mock.restore();
-      const config = new Config(mocks.core);
-      const fetchFn = fetch(config);
-      const body = new FormData();
-      body.append("file", new Blob(["example"]), "example.txt");
-      try {
+
+      /**
+      * @see {@link https://github.com/slackapi/slack-github-action/pull/675}
+      */
+      it("sends form data through the proxy as a multipart body", async () => {
+        mocks.inputs.set("method", "files.uploadV2");
+        mocks.inputs.set("proxy", `http://127.0.0.1:${server.address().port}`);
+        mocks.inputs.set("token", "xoxb-example");
+        mocks.fetch.mock.restore();
+        mocks.fs.readFileSync.mock.restore();
+        const config = new Config(mocks.core);
+        const fetchFn = fetch(config);
+        const body = new FormData();
+        body.append("file", new Blob(["example"]), "example.txt");
         await fetchFn("http://slack-github-action.invalid/upload", {
           method: "POST",
           body,
         });
-      } finally {
-        server.closeAllConnections();
-        server.close();
-      }
-      assert.strictEqual(received.host, "slack-github-action.invalid");
-      assert.match(received.type, /^multipart\/form-data; boundary=/);
-      assert.match(received.body, /filename="example.txt"[\s\S]*example/);
+        assert.equal(received.host, "slack-github-action.invalid");
+        assert.match(received.type, /^multipart\/form-data; boundary=/);
+        assert.match(received.body, /filename="example.txt"[\s\S]*example/);
+      });
     });
 
     it("returns undefined when no proxy is configured", async () => {
@@ -91,26 +99,18 @@ describe("proxies", () => {
       mocks.inputs.set("token", "xoxb-example");
       const config = new Config(mocks.core);
       const fetchFn = fetch(config);
-      assert.strictEqual(fetchFn, undefined);
+      assert.equal(fetchFn, undefined);
     });
 
-    it("fails to configure a fetch with an invalid proxied url", async () => {
+    it("fails to configure a fetch with an invalid proxied url", () => {
       mocks.inputs.set("method", "chat.postMessage");
       mocks.inputs.set("proxy", "not-a-url");
       mocks.inputs.set("token", "xoxb-example");
-      try {
-        const config = new Config(mocks.core);
-        fetch(config);
-        assert.fail("An invalid proxy URL was not thrown as error!");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes("Failed to configure the HTTPS proxy"),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      const config = new Config(mocks.core);
+      assert.throws(() => fetch(config), {
+        message: "Failed to configure the HTTPS proxy",
+        name: "SlackError",
+      });
     });
   });
 
@@ -120,7 +120,7 @@ describe("proxies", () => {
       mocks.inputs.set("webhook-type", "incoming-webhook");
       const config = new Config(mocks.core);
       const dispatcher = proxies(config, config.inputs.webhook);
-      assert.strictEqual(dispatcher, undefined);
+      assert.equal(dispatcher, undefined);
     });
 
     it("skips proxying a non-https destination altogether", async () => {
@@ -129,7 +129,7 @@ describe("proxies", () => {
       mocks.inputs.set("proxy", "https://example.com");
       const config = new Config(mocks.core);
       const dispatcher = proxies(config, config.inputs.webhook);
-      assert.strictEqual(dispatcher, undefined);
+      assert.equal(dispatcher, undefined);
     });
 
     it("returns a proxy dispatcher for the provided https proxy", async () => {
@@ -150,40 +150,26 @@ describe("proxies", () => {
       assert.ok(dispatcher);
     });
 
-    it("fails to configure a dispatcher with an invalid proxied url", async () => {
+    it("fails to configure a dispatcher with an invalid proxied url", () => {
       mocks.inputs.set("webhook", "https://hooks.slack.com");
       mocks.inputs.set("webhook-type", "incoming-webhook");
       mocks.inputs.set("proxy", "https://");
-      try {
-        const config = new Config(mocks.core);
-        proxies(config, config.inputs.webhook);
-        assert.fail("An invalid proxy URL was not thrown as error!");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(
-            err.message.includes("Failed to configure the HTTPS proxy"),
-          );
-        } else {
-          assert.fail(err);
-        }
-      }
+      const config = new Config(mocks.core);
+      assert.throws(() => proxies(config, config.inputs.webhook), {
+        message: "Failed to configure the HTTPS proxy",
+        name: "SlackError",
+      });
     });
 
-    it("fails to configure a dispatcher with an unknown url protocol", async () => {
+    it("fails to configure a dispatcher with an unknown url protocol", () => {
       mocks.inputs.set("webhook", "https://hooks.slack.com");
       mocks.inputs.set("webhook-type", "incoming-webhook");
       mocks.inputs.set("proxy", "ssh://example.com");
-      try {
-        const config = new Config(mocks.core);
-        proxies(config, config.inputs.webhook);
-        assert.fail("An unknown URL protocol was not thrown as error!");
-      } catch (err) {
-        if (err instanceof SlackError) {
-          assert.ok(err.message.includes("Unsupported URL protocol"));
-        } else {
-          assert.fail(err);
-        }
-      }
+      const config = new Config(mocks.core);
+      assert.throws(() => proxies(config, config.inputs.webhook), {
+        message: "Unsupported URL protocol: ssh://example.com",
+        name: "SlackError",
+      });
     });
   });
 });
